@@ -24,5 +24,62 @@
 //
 package main
 
+import (
+	"fmt"
+	"os"
+	"strings"
+
+	"github.com/go-git/go-git/v6"
+	"github.com/go-git/go-git/v6/config"
+	"github.com/go-git/go-git/v6/plumbing"
+)
+
 type EmberIssue struct {
+	Issue int `arg:"" help:"issue number"`
+	Extra []string `arg:"" help:"extra description"`
 }
+
+func (ei *EmberIssue) Run(st *State) (err error) {
+	branch_name := fmt.Sprintf("%v/%v-%v", os.Getenv("USER"), ei.Issue, strings.Join(ei.Extra, "-"))
+
+	active_branch, err := st.Repository.Head()
+	if err != nil {
+		return
+	}
+	if active_branch.Name() == "" {
+		err = fmt.Errorf("not on an active branch")
+		return
+	}
+
+	branch_config := &config.Branch{
+		Name: branch_name,
+		Remote: ".",
+		Merge: active_branch.Name(),
+	}
+
+	err = st.Repository.CreateBranch(branch_config)
+	if err != nil {
+		return
+	}
+
+	wt, err := st.Repository.Worktree()
+	if err != nil {
+		return
+	}
+
+	branch := plumbing.NewBranchReferenceName(branch_name)
+
+	co := &git.CheckoutOptions{
+		Branch: branch,
+		Create: true,
+	}
+
+	err = wt.Checkout(co)
+	if err != nil {
+		return
+	}
+
+	return
+}
+
+
